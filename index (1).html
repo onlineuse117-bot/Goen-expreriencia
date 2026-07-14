@@ -1,0 +1,744 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Goen · ¿Cuál es tu cóctel?</title>
+  <script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+  <script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+  <script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+  <script src="https://unpkg.com/@tailwindcss/browser@4"></script>
+  <style> body { background: #F4F2ED; margin: 0; } </style>
+</head>
+<body>
+  <div id="root"></div>
+  <script type="text/babel">
+const { useState, useEffect } = React;
+
+/* Identidad Goen: papel blanco texturizado, verde matcha, tinta negra */
+const C = {
+  paper:"#F4F2ED", card:"rgba(255,255,255,0.86)", solid:"#FFFFFF", line:"#D9D6CD",
+  ink:"#1A1A18", stone:"#8C8A80",
+  matcha:"#5E6B44", deep:"#3B4530",
+};
+const display = { fontFamily: "Georgia, 'Times New Roman', serif" };
+const mono = { fontFamily: "'Courier New', Courier, monospace" };
+
+const LANGS = [
+  { id:"es", label:"Español" },
+  { id:"en", label:"English" },
+  { id:"ja", label:"日本語" },
+];
+
+const UI = {
+  es: {
+    house:"RESTAURANTE JAPONÉS", tagline:"Comparte, celebra y disfruta Japón",
+    creed:"«La maravilla de encontrar por casualidad algo nunca antes visto.»",
+    title:"¿Cuál es tu cóctel?",
+    intro:"Siete preguntas sobre cómo te gusta beber. Al final, un trago de nuestra carta y la razón por la que es el tuyo.",
+    name:"Tu nombre (opcional)", start:"EMPEZAR", q:"PREGUNTA", of:"DE", prev:"← ANTERIOR",
+    yours:"TU CÓCTEL ES", whyDrink:"Por qué este trago", whyYou:"Por qué te tocó a ti",
+    alts:"SI ESE NO TE LATE", repeat:"REPETIR", abv:"ALCOHOL",
+    showWaiter:"Muéstrale esta comanda a tu mesero",
+    tpl:(label, read, drink) => <>Dijiste <span style={{color:C.matcha}}>“{label.toLowerCase()}”</span> — {read}, y el {drink} vive justo ahí.</>,
+  },
+  en: {
+    house:"JAPANESE RESTAURANT", tagline:"Share, celebrate and enjoy Japan",
+    creed:"“The wonder of finding, by chance, something never seen before.”",
+    title:"What's your cocktail?",
+    intro:"Seven questions about how you like to drink. At the end, a cocktail from our menu and the reason it's yours.",
+    name:"Your name (optional)", start:"START", q:"QUESTION", of:"OF", prev:"← BACK",
+    yours:"YOUR COCKTAIL IS", whyDrink:"About this drink", whyYou:"Why it's yours",
+    alts:"IF IT'S NOT FOR YOU", repeat:"START OVER", abv:"ALCOHOL",
+    showWaiter:"Show this ticket to your server",
+    tpl:(label, read, drink) => <>You said <span style={{color:C.matcha}}>“{label.toLowerCase()}”</span> — {read}, and the {drink} lives exactly there.</>,
+  },
+  ja: {
+    house:"日本料理店", tagline:"日本を分かち合い、祝い、楽しむ",
+    creed:"「思いがけず、見たこともないものに出会う喜び。」",
+    title:"あなたのカクテルは？",
+    intro:"お酒の好みについて7つの質問。最後に、当店のカクテルを一杯と、それがあなたに合う理由をお伝えします。",
+    name:"お名前（任意）", start:"スタート", q:"質問", of:"／", prev:"← もどる",
+    yours:"あなたのカクテル", whyDrink:"このカクテルについて", whyYou:"あなたに選ばれた理由",
+    alts:"ほかの候補", repeat:"もう一度", abv:"アルコール",
+    showWaiter:"この伝票をスタッフにお見せください",
+    tpl:(label, read, drink) => <>「{label}」とお答えでした — {read}。{drink} はまさにそこにあります。</>,
+  },
+};
+
+const TAG = { house:{es:"De la casa", en:"House", ja:"オリジナル"}, classic:{es:"Clásico", en:"Classic", ja:"クラシック"} };
+const ABV = {
+  soft:{es:"Suave", en:"Light", ja:"軽め"},
+  mid:{es:"Medio", en:"Medium", ja:"中程度"},
+  strong:{es:"Fuerte", en:"Strong", ja:"強め"},
+};
+
+const DRINKS = {
+  mezcayuzu: { n:"Mezcayuzu", p:265, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Mezcal 7 Deseos, jugo de piña y extracto de yuzu",
+        en:"7 Deseos mezcal, pineapple juice and yuzu extract",
+        ja:"メスカル 7 Deseos、パイナップルジュース、柚子エキス" },
+    why:{ es:"Tres ingredientes y ninguno de relleno. El humo del mezcal contra la acidez perfumada del yuzu, con la piña de puente. Es el trago que mejor explica lo que hace Goen: técnica japonesa sobre producto mexicano.",
+          en:"Three ingredients, none of them filler. Mezcal smoke against the perfumed acidity of yuzu, with pineapple bridging the two. It's the drink that best explains what Goen does: Japanese technique on Mexican product.",
+          ja:"素材は三つだけ、無駄はありません。メスカルのスモーキーさと柚子の香り高い酸味を、パイナップルがつなぎます。日本の技法とメキシコの素材 — Goen らしさが最もよく表れた一杯です。" } },
+  sakejito: { n:"Sakejito", p:270, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Sake Hokusetsu onikoroshi, hierbabuena, limón, agua mineral, azúcar y té verde",
+        en:"Hokusetsu onikoroshi sake, mint, lime, soda, sugar and green tea",
+        ja:"北雪 鬼ころし、ミント、ライム、ソーダ、砂糖、緑茶" },
+    why:{ es:"Un mojito que cambió el ron por sake y le sumó té verde. Más seco, más limpio y mucho menos dulce. Refresca igual, pero sabe a otra cosa.",
+          en:"A mojito that swapped rum for sake and added green tea. Drier, cleaner and far less sweet. Just as refreshing, but it tastes like something else entirely.",
+          ja:"ラムを日本酒に替え、緑茶を加えたモヒート。より辛口で、すっきりとして、甘さは控えめ。爽やかさはそのままに、まったく別の味わいになります。" } },
+  gingoen: { n:"Gin Goen", p:270, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Gin Armónico, toronja y naranja, agua tónica, granadina",
+        en:"Armónico gin, grapefruit and orange, tonic water, grenadine",
+        ja:"Armónico ジン、グレープフルーツとオレンジ、トニックウォーター、グレナデン" },
+    why:{ es:"El highball de la casa: cítrico amargo, burbuja de tónica y un gin mexicano de botánicos suaves. Fácil de tomar, difícil de dejar.",
+          en:"The house highball: bitter citrus, tonic bubbles and a Mexican gin with gentle botanicals. Easy to drink, hard to put down.",
+          ja:"当店のハイボール。ほろ苦い柑橘、トニックの泡、そして穏やかなボタニカルのメキシコ産ジン。飲みやすく、つい手が伸びます。" } },
+  tokiotini: { n:"Tokio Tini", p:270, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Takara plum umeshu, gin Roku y concentrado de aloe vera",
+        en:"Takara plum umeshu, Roku gin and aloe vera concentrate",
+        ja:"宝 梅酒、六（ROKU）ジン、アロエ濃縮エキス" },
+    why:{ es:"El umeshu de ciruela da un dulzor ácido muy japonés, el Roku aporta sakura y yuzu, y el aloe lo deja sedoso. En copa, es el más elegante de la carta.",
+          en:"Plum umeshu brings a distinctly Japanese sweet-tart edge, Roku adds sakura and yuzu, and aloe leaves it silky. Served up, it's the most elegant thing on the menu.",
+          ja:"梅酒の甘酸っぱさに、六の桜と柚子が重なり、アロエがなめらかな口当たりを与えます。グラスで供される、メニューで最もエレガントな一杯。" } },
+  nigoritini: { n:"Nigori Tini", p:270, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Nigori Sake Meiri Vice Shogun, Malfi Pink Grapefruit Gin y angostura",
+        en:"Meiri Vice Shogun nigori sake, Malfi Pink Grapefruit gin and angostura",
+        ja:"明利 Vice Shogun にごり酒、Malfi ピンクグレープフルーツジン、アンゴスチュラ" },
+    why:{ es:"El sake nigori es sin filtrar: turbio, lechoso, con cuerpo. Contra el gin de toronja rosa arma un trago cremoso y amargo a la vez. No se parece a nada más.",
+          en:"Nigori sake is unfiltered: cloudy, milky, full-bodied. Against pink grapefruit gin it builds a drink that's creamy and bitter at once. Nothing else tastes like it.",
+          ja:"にごり酒は無濾過。白く濁り、しっかりとしたコクがあります。ピンクグレープフルーツのジンと合わさり、クリーミーさと苦みが同居する一杯に。他にはない味わいです。" } },
+  umeshusour: { n:"Umeshu Sour", p:230, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Umeshu Meiri Vice Shogun, concentrado de yuzu y clara de huevo",
+        en:"Meiri Vice Shogun umeshu, yuzu concentrate and egg white",
+        ja:"明利 Vice Shogun 梅酒、柚子濃縮、卵白" },
+    why:{ es:"La clara monta una espuma densa que suaviza la acidez del yuzu. Dulce, ácido y aterciopelado, con la ciruela japonesa al centro. El más redondo de todos.",
+          en:"Egg white whips into a dense foam that softens the yuzu's acidity. Sweet, tart and velvety, with Japanese plum at the center. The most rounded of them all.",
+          ja:"卵白が生む濃密な泡が、柚子の酸味をやわらげます。甘く、酸っぱく、ビロードのような舌触り。中心にあるのは梅。最もバランスの取れた一杯です。" } },
+  umeshuspritz: { n:"Umeshu Spritz", p:250, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Meiri Vice Shogun Umeshu y Prosecco Freixenet",
+        en:"Meiri Vice Shogun umeshu and Freixenet prosecco",
+        ja:"明利 Vice Shogun 梅酒、Freixenet プロセッコ" },
+    why:{ es:"Dos ingredientes. Ciruela japonesa y burbuja seca de prosecco. El aperitivo perfecto: bajo de alcohol, refrescante y abre el apetito.",
+          en:"Two ingredients. Japanese plum and the dry bubble of prosecco. The perfect aperitif: low in alcohol, refreshing, and it opens the appetite.",
+          ja:"素材は二つ。梅と、プロセッコの辛口の泡。アルコールは低く、爽やかで、食欲を開く — 完璧な食前酒です。" } },
+  tejuro: { n:"Te Juro", p:300, tag:TAG.house, abv:ABV.strong,
+    d:{ es:"Mezcal Júrame, Hakuko Humeshu, Amaretto y azúcar caramelizada",
+        en:"Júrame mezcal, Hakuko umeshu, amaretto and caramelized sugar",
+        ja:"メスカル Júrame、Hakuko 梅酒、アマレット、カラメル" },
+    why:{ es:"El más intenso de la carta. Humo de mezcal, ciruela, almendra del amaretto y azúcar quemada. Dulce y ahumado a la vez, para tomar despacio.",
+          en:"The most intense on the menu. Mezcal smoke, plum, amaretto's almond and burnt sugar. Sweet and smoky at once — a drink to take slowly.",
+          ja:"メニューで最も濃厚な一杯。メスカルの燻香、梅、アマレットのアーモンド、焦がした砂糖。甘さとスモーキーさが同時に立ち上がる、ゆっくり味わう一杯です。" } },
+  pagoda: { n:"Pagoda High Ball", p:300, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Whisky japonés (Nobushi o Hatozaki), licor de manzana, piña, limón, miel y jengibre",
+        en:"Japanese whisky (Nobushi or Hatozaki), apple liqueur, pineapple, lime, honey and ginger",
+        ja:"ジャパニーズウイスキー（Nobushi または Hatozaki）、アップルリキュール、パイナップル、ライム、蜂蜜、生姜" },
+    why:{ es:"El highball es la forma en que se bebe whisky en Japón: largo, frío y con burbuja. Aquí le suman manzana, miel y jengibre, así que el whisky se siente sin pesar.",
+          en:"The highball is how whisky is drunk in Japan: long, cold and carbonated. Here apple, honey and ginger join in, so the whisky shows up without weighing you down.",
+          ja:"ハイボールは、日本におけるウイスキーの飲み方そのもの。長く、冷たく、炭酸とともに。ここではリンゴ、蜂蜜、生姜が加わり、ウイスキーの存在感は残しつつ重さがありません。" } },
+  siguelaarmonia: { n:"Sigue la Armonía", p:300, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Ginebra Armónico, Cuatro Palos Good Day, concentrado de yuzu y miel de jengibre",
+        en:"Armónico gin, Cuatro Palos Good Day, yuzu concentrate and ginger honey",
+        ja:"Armónico ジン、Cuatro Palos Good Day、柚子濃縮、生姜蜂蜜" },
+    why:{ es:"Yuzu y jengibre sobre un gin mexicano. Cítrico, picante y con dulzor de miel: el trago más aromático que tienen.",
+          en:"Yuzu and ginger over a Mexican gin. Citric, spicy and honey-sweet — the most aromatic drink here.",
+          ja:"メキシコ産ジンに柚子と生姜。柑橘の酸味、生姜の辛み、蜂蜜の甘み。当店で最も香り高い一杯です。" } },
+  hinode: { n:"Hinode", p:270, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Ginebra Armónico, naranja, Prosecco Freixenet y Ginger Birra Golden",
+        en:"Armónico gin, orange, Freixenet prosecco and Ginger Birra Golden",
+        ja:"Armónico ジン、オレンジ、Freixenet プロセッコ、Ginger Birra Golden" },
+    why:{ es:"Hinode significa amanecer, y el trago lo parece: naranja, burbuja doble de prosecco y cerveza de jengibre. Ligero, festivo y con un punto picante al final.",
+          en:"Hinode means sunrise, and the drink looks the part: orange, a double bubble of prosecco and ginger beer. Light, celebratory, with a spicy finish.",
+          ja:"日の出という名の通りの一杯。オレンジに、プロセッコとジンジャービアの二重の泡。軽やかで華やかに、最後にぴりっとした辛みが残ります。" } },
+  chingoen: { n:"ChinGoen", p:265, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Ginger Birra Wild, tequila Arette blanco y frutos rojos",
+        en:"Ginger Birra Wild, Arette blanco tequila and red berries",
+        ja:"Ginger Birra Wild、Arette ブランコ テキーラ、ベリー" },
+    why:{ es:"Cerveza de jengibre con tequila y fruta roja: la versión de la casa de un mule, con más carácter y menos dulzor.",
+          en:"Ginger beer with tequila and red fruit: the house take on a mule, with more character and less sweetness.",
+          ja:"ジンジャービアにテキーラとベリー。当店流のミュールで、より個性的で、甘さは控えめです。" } },
+  gingerisland: { n:"Ginger Island", p:260, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Mezcal Júrame, piña, frutos rojos y Ginger Birra Wild",
+        en:"Júrame mezcal, pineapple, red berries and Ginger Birra Wild",
+        ja:"メスカル Júrame、パイナップル、ベリー、Ginger Birra Wild" },
+    why:{ es:"Humo, piña, fruta roja y jengibre. Empieza tropical y termina picante y ahumado. El más divertido de beber.",
+          en:"Smoke, pineapple, red fruit and ginger. Starts tropical, ends spicy and smoky. The most fun to drink.",
+          ja:"燻香、パイナップル、ベリー、生姜。トロピカルに始まり、辛みと燻香で終わります。飲んでいて一番楽しい一杯。" } },
+  samurairojo: { n:"Samurái Rojo", p:230, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Kurokiri shochu, jarabe, arándano, agua mineral y limón",
+        en:"Kurokiri shochu, syrup, cranberry, soda and lime",
+        ja:"黒霧島 焼酎、シロップ、クランベリー、ソーダ、ライム" },
+    why:{ es:"El shochu es el destilado de todos los días en Japón: suave, limpio y discreto. Con arándano y limón queda ligero, frutal y muy fácil de tomar.",
+          en:"Shochu is Japan's everyday spirit: soft, clean and unassuming. With cranberry and lime it turns light, fruity and very easy to drink.",
+          ja:"焼酎は日本の日常の酒 — やわらかく、澄んでいて、主張しすぎません。クランベリーとライムを合わせ、軽やかでフルーティー、とても飲みやすい仕上がりです。" } },
+  matcharita: { n:"Matcharita", p:210, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Tequila Centenario, licor de naranja, limón, jarabe y matcha",
+        en:"Centenario tequila, orange liqueur, lime, syrup and matcha",
+        ja:"Centenario テキーラ、オレンジリキュール、ライム、シロップ、抹茶" },
+    why:{ es:"Una margarita con matcha: el té le mete un amargor herbal que corta el dulzor y la vuelve mucho más interesante que la original. Y se ve espectacular.",
+          en:"A margarita with matcha: the tea adds a herbal bitterness that cuts the sweetness and makes it far more interesting than the original. It also looks spectacular.",
+          ja:"抹茶入りのマルガリータ。お茶のほろ苦さが甘みを引き締め、オリジナルよりずっと奥行きのある味に。見た目も鮮やかです。" } },
+  matchacolada: { n:"Matcha Colada", p:210, tag:TAG.house, abv:ABV.soft,
+    d:{ es:"Bacardí blanco, Malibu de coco, crema de coco, piña y matcha",
+        en:"Bacardí white, Malibu coconut, coconut cream, pineapple and matcha",
+        ja:"バカルディ ホワイト、マリブ ココナッツ、ココナッツクリーム、パイナップル、抹茶" },
+    why:{ es:"Coco, piña y matcha. Cremosa y tropical, pero el té verde le da un fondo amargo que evita que empalague. La versión Goen de la piña colada.",
+          en:"Coconut, pineapple and matcha. Creamy and tropical, but the green tea gives it a bitter base that keeps it from cloying. Goen's take on the piña colada.",
+          ja:"ココナッツ、パイナップル、抹茶。クリーミーでトロピカルながら、緑茶の苦みが甘さを引き締めます。Goen 流のピニャコラーダ。" } },
+  nigorijillo: { n:"Nigorijillo", p:230, tag:TAG.house, abv:ABV.mid,
+    d:{ es:"Nigori Shogun, Licor 43 y café espresso",
+        en:"Nigori Shogun sake, Licor 43 and espresso",
+        ja:"Shogun にごり酒、Licor 43、エスプレッソ" },
+    why:{ es:"El carajillo mexicano con sake nigori: mismo café, misma vainilla del Licor 43, pero con una textura lechosa y un fondo de arroz que lo cambia todo.",
+          en:"The Mexican carajillo with nigori sake: same espresso, same Licor 43 vanilla, but a milky texture and a rice backbone that changes everything.",
+          ja:"にごり酒でつくるメキシコのカラヒージョ。エスプレッソも Licor 43 のバニラも同じですが、乳白色の口当たりと米の風味がすべてを変えます。" } },
+  perfectmargarita: { n:"Perfect Margarita", p:235, tag:TAG.classic, abv:ABV.mid,
+    d:{ es:"Tequila Arette Blanco, licor de naranja, limón y azúcar",
+        en:"Arette Blanco tequila, orange liqueur, lime and sugar",
+        ja:"Arette ブランコ テキーラ、オレンジリキュール、ライム、砂糖" },
+    why:{ es:"La margarita bien hecha: sin mezclas, sin atajos. Ácida, seca y fría.",
+          en:"The margarita done right: no mixes, no shortcuts. Tart, dry and cold.",
+          ja:"正統派のマルガリータ。既製のミックスも近道もなし。酸味があり、辛口で、よく冷えています。" } },
+  margarita: { n:"Margarita", p:200, tag:TAG.classic, abv:ABV.mid,
+    d:{ es:"Tequila Centenario, licor de naranja, limón y jarabe",
+        en:"Centenario tequila, orange liqueur, lime and syrup",
+        ja:"Centenario テキーラ、オレンジリキュール、ライム、シロップ" },
+    why:{ es:"El clásico de siempre. Seguro, conocido y sin sorpresas, que a veces es justo lo que uno quiere.",
+          en:"The old reliable. Safe, familiar, no surprises — which is sometimes exactly what you want.",
+          ja:"いつもの定番。安心で、馴染みがあり、驚きはありません。それこそが求めているときもあります。" } },
+  mojito: { n:"Mojito", p:200, tag:TAG.classic, abv:ABV.soft,
+    d:{ es:"Bacardí blanco, hierbabuena, limón, jarabe y agua mineral (también de fresa, $210)",
+        en:"Bacardí white, mint, lime, syrup and soda (strawberry version, $210)",
+        ja:"バカルディ ホワイト、ミント、ライム、シロップ、ソーダ（いちご版 $210）" },
+    why:{ es:"Menta, limón y hielo. Refresca y no te pide nada a cambio.",
+          en:"Mint, lime and ice. It refreshes and asks nothing in return.",
+          ja:"ミント、ライム、氷。ただ爽やかで、何も求めてきません。" } },
+  pinacolada: { n:"Piña Colada", p:200, tag:TAG.classic, abv:ABV.soft,
+    d:{ es:"Bacardí blanco, ron Malibu de coco, crema de coco y piña",
+        en:"Bacardí white, Malibu coconut rum, coconut cream and pineapple",
+        ja:"バカルディ ホワイト、マリブ ココナッツラム、ココナッツクリーム、パイナップル" },
+    why:{ es:"Cremosa, dulce y tropical. El postre de la carta de coctelería.",
+          en:"Creamy, sweet and tropical. The dessert of the cocktail list.",
+          ja:"クリーミーで甘く、トロピカル。カクテルリストのデザートです。" } },
+  carajillo: { n:"Carajillo", p:180, tag:TAG.classic, abv:ABV.mid,
+    d:{ es:"Licor 43 y café espresso", en:"Licor 43 and espresso", ja:"Licor 43、エスプレッソ" },
+    why:{ es:"Vainilla, cítrico dulce y café. El cierre obligado de cualquier comida en México.",
+          en:"Vanilla, sweet citrus and coffee. The obligatory close to any meal in Mexico.",
+          ja:"バニラ、甘い柑橘、コーヒー。メキシコでは食事の締めに欠かせない一杯です。" } },
+  lilletspritz: { n:"Lillet Spritz", p:220, tag:TAG.classic, abv:ABV.soft,
+    d:{ es:"Lillet Blanco o Rosado con agua tónica", en:"Lillet Blanc or Rosé with tonic water", ja:"リレ ブラン または ロゼ、トニックウォーター" },
+    why:{ es:"Un aperitivo francés: floral, ligeramente amargo y muy bajo de alcohol. De lo más ligero que hay aquí.",
+          en:"A French aperitif: floral, gently bitter and very low in alcohol. About as light as it gets here.",
+          ja:"フランスの食前酒。華やかで、ほのかに苦く、アルコールは非常に低め。当店で最も軽い部類の一杯です。" } },
+};
+
+const BASE = {
+  mezcayuzu:3, sakejito:3, tokiotini:3, nigoritini:3, umeshusour:3, umeshuspritz:3,
+  tejuro:2, pagoda:2, siguelaarmonia:2, hinode:2, gingoen:2, chingoen:2,
+  gingerisland:2, samurairojo:2, matcharita:2, matchacolada:2, nigorijillo:2,
+  perfectmargarita:0, margarita:0, mojito:0, pinacolada:0, carajillo:0, lilletspritz:1,
+};
+
+/* tick = SIEMPRE en español: va en la comanda que lee el personal */
+const Q = [
+  { axis:{es:"intención", en:"intent", ja:"目的"}, short:"Intención",
+    q:{ es:"Te sientas en la barra de Goen. ¿Qué buscas?",
+        en:"You sit down at the Goen bar. What are you after?",
+        ja:"Goen のカウンターに座りました。何を求めていますか？" },
+    a:[
+      { tick:"Aperitivo",
+        t:{es:"Algo fresco para abrir el apetito", en:"Something fresh, to open the appetite", ja:"食前に、さっぱりとした一杯"},
+        read:{es:"quieres abrir la comida, no cerrarla", en:"you want to open the meal, not close it", ja:"食事の始まりにふさわしい一杯を求めています"},
+        w:{ umeshuspritz:3, lilletspritz:3, gingoen:3, hinode:2, sakejito:2, samurairojo:2 } },
+      { tick:"Solo aquí",
+        t:{es:"Algo que solo pueda tomar aquí", en:"Something I could only drink here", ja:"ここでしか飲めないもの"},
+        read:{es:"vienes por lo que este bar hace y nadie más", en:"you came for what this bar does and nobody else", ja:"この店にしかできないものを求めています"},
+        w:{ mezcayuzu:3, nigoritini:3, sakejito:3, tokiotini:3, tejuro:2, nigorijillo:2 } },
+      { tick:"Vaso largo",
+        t:{es:"Un trago largo y refrescante", en:"A long, refreshing drink", ja:"長く楽しめる、爽やかな一杯"},
+        read:{es:"quieres volumen y frescura, no concentración", en:"you want volume and freshness, not concentration", ja:"濃さよりも量と爽やかさを求めています"},
+        w:{ mojito:3, pagoda:3, chingoen:3, gingerisland:2, gingoen:2, samurairojo:2 } },
+      { tick:"Intenso y lento",
+        t:{es:"Algo intenso, para tomar despacio", en:"Something intense, to sip slowly", ja:"濃く、ゆっくり味わう一杯"},
+        read:{es:"prefieres poco líquido y mucho sabor", en:"you prefer less liquid and more flavor", ja:"量より味の濃さを重んじています"},
+        w:{ tejuro:3, nigoritini:2, tokiotini:2, pagoda:1, nigorijillo:2 } },
+    ]},
+  { axis:{es:"paladar", en:"palate", ja:"味"}, short:"Paladar",
+    q:{ es:"El sabor que te hace voltear:", en:"The flavor that makes you look up:", ja:"思わず惹かれる味は？" },
+    a:[
+      { tick:"Cítrico / yuzu",
+        t:{es:"Cítrico: yuzu, limón, toronja", en:"Citrus: yuzu, lime, grapefruit", ja:"柑橘：柚子、ライム、グレープフルーツ"},
+        read:{es:"tu eje es la acidez cítrica", en:"citric acidity is your axis", ja:"柑橘の酸味が軸になっています"},
+        w:{ mezcayuzu:3, siguelaarmonia:3, gingoen:3, umeshusour:3, nigoritini:2, perfectmargarita:2, margarita:1 } },
+      { tick:"Herbal / matcha",
+        t:{es:"Herbal y amargo: té verde, matcha", en:"Herbal and bitter: green tea, matcha", ja:"ハーブと苦み：緑茶、抹茶"},
+        read:{es:"buscas amargor vegetal, cosa de pocos", en:"you seek vegetal bitterness, which few do", ja:"植物性の苦みを好む、少数派です"},
+        w:{ sakejito:3, matcharita:3, matchacolada:3, lilletspritz:2 } },
+      { tick:"Dulce / frutal",
+        t:{es:"Dulce y frutal: ciruela, frutos rojos", en:"Sweet and fruity: plum, red berries", ja:"甘さと果実味：梅、ベリー"},
+        read:{es:"quieres fruta al frente", en:"you want fruit up front", ja:"果実味を前面に求めています"},
+        w:{ umeshusour:3, tokiotini:3, samurairojo:3, chingoen:2, gingerisland:2, mojito:1 } },
+      { tick:"Jengibre",
+        t:{es:"Picante: jengibre", en:"Spicy: ginger", ja:"生姜のピリッとした辛さ"},
+        read:{es:"te gusta el filo del jengibre", en:"you like ginger's edge", ja:"生姜の切れ味を好んでいます"},
+        w:{ chingoen:3, gingerisland:3, hinode:3, pagoda:3, siguelaarmonia:2 } },
+      { tick:"Tostado / café",
+        t:{es:"Tostado: café, caramelo, almendra", en:"Toasted: coffee, caramel, almond", ja:"香ばしさ：コーヒー、カラメル、アーモンド"},
+        read:{es:"vas por lo tostado y dulce", en:"you're after toasted and sweet", ja:"香ばしさと甘さを求めています"},
+        w:{ nigorijillo:3, carajillo:3, tejuro:3 } },
+    ]},
+  { axis:{es:"japón", en:"japan", ja:"和"}, short:"Japón",
+    q:{ es:"¿Qué tanto quieres que sepa a Japón?", en:"How much do you want it to taste of Japan?", ja:"どのくらい「和」を感じたいですか？" },
+    a:[
+      { tick:"Japón completo",
+        t:{es:"Todo: sake, umeshu, yuzu, matcha", en:"All the way: sake, umeshu, yuzu, matcha", ja:"しっかりと：日本酒、梅酒、柚子、抹茶"},
+        read:{es:"quieres el ingrediente japonés al frente", en:"you want the Japanese ingredient up front", ja:"和の素材を前面に求めています"},
+        w:{ sakejito:3, nigoritini:3, tokiotini:3, umeshusour:3, umeshuspritz:3, nigorijillo:2, matcharita:2, pagoda:2 } },
+      { tick:"Un guiño japonés",
+        t:{es:"Un guiño, sin que domine", en:"A hint, without it taking over", ja:"ほんのり、控えめに"},
+        read:{es:"aceptas el toque japonés como acento", en:"you take the Japanese touch as an accent", ja:"和のニュアンスをアクセントとして楽しみたい"},
+        w:{ mezcayuzu:2, siguelaarmonia:2, matchacolada:2, gingoen:2, hinode:1, samurairojo:2 } },
+      { tick:"Terreno conocido",
+        t:{es:"Nada, quiero algo que ya conozca", en:"Not at all — I want something familiar", ja:"特に求めない。慣れ親しんだものがいい"},
+        read:{es:"prefieres terreno conocido", en:"you prefer familiar ground", ja:"馴染みのある味を好んでいます"},
+        w:{ margarita:3, perfectmargarita:3, mojito:3, pinacolada:3, carajillo:2 } },
+    ]},
+  { axis:{es:"intensidad", en:"strength", ja:"強さ"}, short:"Intensidad",
+    q:{ es:"¿Qué tanto quieres sentir el alcohol?", en:"How much alcohol do you want to feel?", ja:"アルコールの強さは？" },
+    a:[
+      { tick:"Baja graduación",
+        t:{es:"Casi nada, quiero que dure la comida", en:"Barely — I want it to last the meal", ja:"ほとんど感じない程度に"},
+        read:{es:"pediste poca graduación", en:"you asked for low proof", ja:"低アルコールを選ばれました"},
+        w:{ umeshuspritz:3, lilletspritz:3, sakejito:2, hinode:2, samurairojo:2, mojito:2, gingoen:2 } },
+      { tick:"Equilibrado",
+        t:{es:"Equilibrado: que se note pero no mande", en:"Balanced: present but not in charge", ja:"ちょうどよく、程よい強さで"},
+        read:{es:"quieres el destilado presente pero domado", en:"you want the spirit present but tamed", ja:"お酒の存在感は残しつつ、穏やかに"},
+        w:{ mezcayuzu:2, tokiotini:2, nigoritini:2, umeshusour:2, matcharita:2, chingoen:2, gingerisland:2, pagoda:2, siguelaarmonia:2 } },
+      { tick:"Con carácter",
+        t:{es:"Con carácter, que se pare de frente", en:"With character — let it stand up", ja:"しっかりと、力強く"},
+        read:{es:"no le huyes al alcohol", en:"you don't shy away from alcohol", ja:"強いお酒を厭いません"},
+        w:{ tejuro:3, nigorijillo:2, pagoda:2, perfectmargarita:2, carajillo:1 } },
+    ]},
+  { axis:{es:"textura", en:"texture", ja:"口当たり"}, short:"Textura",
+    q:{ es:"La textura que te gusta:", en:"The texture you like:", ja:"好みの口当たりは？" },
+    a:[
+      { tick:"Burbujeante",
+        t:{es:"Burbujeante y ligera", en:"Bubbly and light", ja:"炭酸で軽やかに"},
+        read:{es:"la burbuja es innegociable", en:"the bubble is non-negotiable", ja:"炭酸は譲れません"},
+        w:{ umeshuspritz:3, hinode:3, gingoen:3, lilletspritz:3, chingoen:2, sakejito:2, pagoda:2 } },
+      { tick:"Sedosa / espuma",
+        t:{es:"Sedosa, con espuma", en:"Silky, with foam", ja:"なめらかで、泡立ちのある"},
+        read:{es:"te importa el cuerpo tanto como el sabor", en:"body matters to you as much as flavor", ja:"味と同じくらい口当たりを重視しています"},
+        w:{ umeshusour:3, nigoritini:3, nigorijillo:2 } },
+      { tick:"Limpia, en copa",
+        t:{es:"Limpia y helada, en copa", en:"Clean and ice-cold, served up", ja:"すっきりと冷たく、グラスで"},
+        read:{es:"quieres el trago sin distracciones", en:"you want the drink without distractions", ja:"余計なものを削ぎ落とした一杯を求めています"},
+        w:{ tokiotini:3, perfectmargarita:3, margarita:2, mezcayuzu:2, nigoritini:1 } },
+      { tick:"Cremosa",
+        t:{es:"Cremosa y densa", en:"Creamy and dense", ja:"クリーミーで濃厚に"},
+        read:{es:"vas por textura rica", en:"you're after a rich texture", ja:"豊かな口当たりを求めています"},
+        w:{ matchacolada:3, pinacolada:3, nigorijillo:2, nigoritini:1 } },
+    ]},
+  { axis:{es:"humo", en:"smoke", ja:"燻香"}, short:"Humo",
+    q:{ es:"Mezcal y ahumados:", en:"Mezcal and smoky flavors:", ja:"メスカルとスモーキーな香りは？" },
+    a:[
+      { tick:"Humo, sí",
+        t:{es:"Me encantan", en:"I love them", ja:"大好きです"},
+        read:{es:"el humo te llama", en:"smoke calls to you", ja:"燻香に惹かれています"},
+        w:{ mezcayuzu:4, tejuro:4, gingerisland:3 } },
+      { tick:"Humo de fondo",
+        t:{es:"Un toque, de fondo", en:"A touch, in the background", ja:"少しだけ、控えめに"},
+        read:{es:"aceptas humo, pero discreto", en:"you'll take smoke, but discreet", ja:"控えめな燻香なら歓迎です"},
+        w:{ mezcayuzu:2, gingerisland:2, tejuro:1 } },
+      { tick:"Sin humo",
+        t:{es:"Mejor no", en:"I'd rather not", ja:"できれば避けたい"},
+        read:{es:"descartaste el humo", en:"you ruled smoke out", ja:"燻香は除外されました"},
+        w:{ sakejito:1, tokiotini:1, umeshusour:1, umeshuspritz:1, nigoritini:1, gingoen:1, hinode:1, pagoda:1, matcharita:1, samurairojo:1, mojito:1 } },
+    ]},
+  { axis:{es:"detalle", en:"detail", ja:"決め手"}, short:"Detalle",
+    q:{ es:"El detalle que te conquista:", en:"The detail that wins you over:", ja:"心を掴まれるのは？" },
+    a:[
+      { tick:"Ingrediente raro",
+        t:{es:"Un ingrediente que tengo que preguntar qué es", en:"An ingredient I have to ask about", ja:"名前を聞きたくなる珍しい素材"},
+        read:{es:"quieres algo de qué hablar", en:"you want something to talk about", ja:"話題になる一杯を求めています"},
+        w:{ nigoritini:3, tokiotini:3, mezcayuzu:3, sakejito:2, tejuro:2 } },
+      { tick:"Impacto visual",
+        t:{es:"Que se vea espectacular en la mesa", en:"That it looks spectacular on the table", ja:"テーブルで映える見た目"},
+        read:{es:"el trago también entra por los ojos", en:"a drink enters through the eyes too", ja:"見た目も味のうちと考えています"},
+        w:{ matcharita:3, matchacolada:3, samurairojo:2, hinode:2, gingerisland:2 } },
+      { tick:"Clásico impecable",
+        t:{es:"Un clásico impecable, sin reinventar", en:"A flawless classic, no reinvention", ja:"完璧な定番、王道の一杯"},
+        read:{es:"confías en la receta probada", en:"you trust the proven recipe", ja:"確かなレシピを信頼しています"},
+        w:{ perfectmargarita:3, margarita:2, mojito:2, carajillo:2, pinacolada:1 } },
+      { tick:"Técnica visible",
+        t:{es:"Que la técnica se note en la textura", en:"That the craft shows in the texture", ja:"技が伝わる口当たり"},
+        read:{es:"te seduce el oficio del bartender", en:"the bartender's craft is what seduces you", ja:"バーテンダーの技に惹かれています"},
+        w:{ umeshusour:3, nigoritini:2, nigorijillo:2, pagoda:1 } },
+    ]},
+];
+
+/* ── Koi ornamentado, visto desde arriba ── */
+const Koi = ({ style }) => (
+  <svg viewBox="-62 -84 124 176" style={style} aria-hidden="true">
+    <g fill="currentColor" stroke="none">
+      {/* cuerpo, curvado */}
+      <path d="M 3,-74 C 19,-70 27,-53 23,-31 C 20,-14 9,0 3,15 C -2,28 -3,41 1,52
+               C 3,57 -1,62 -6,60 C -11,58 -13,52 -11,45 C -6,30 -5,15 -12,2
+               C -23,-15 -25,-37 -17,-56 C -13,-67 -6,-73 3,-74 Z" />
+      {/* cola: dos lóbulos fluidos */}
+      <path d="M -7,56 C -20,66 -36,74 -48,90 C -33,84 -20,76 -9,66
+               C -8,78 -11,88 -8,98 C 0,88 4,74 2,62
+               C 12,72 26,80 42,86 C 30,70 14,62 1,54 Z" opacity="0.9" />
+    </g>
+
+    {/* aletas y detalle: trazo, no relleno */}
+    <g fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round">
+      {/* pectorales */}
+      <path d="M 21,-36 C 33,-30 42,-18 44,-4" />
+      <path d="M 21,-36 C 36,-33 46,-22 50,-8" />
+      <path d="M 21,-36 C 30,-24 34,-12 34,0" />
+      <path d="M -20,-40 C -33,-35 -44,-24 -48,-10" />
+      <path d="M -20,-40 C -36,-38 -48,-28 -54,-14" />
+      <path d="M -20,-40 C -30,-28 -35,-16 -36,-4" />
+      {/* pélvicas */}
+      <path d="M 6,4 C 16,10 24,20 26,32" />
+      <path d="M -11,6 C -21,14 -28,26 -29,38" />
+      {/* dorsal */}
+      <path d="M 12,-22 C 20,-16 24,-6 24,4" />
+      {/* barbillas */}
+      <path d="M -2,-72 C -12,-80 -22,-80 -28,-72" />
+      <path d="M 8,-72 C 18,-80 28,-79 33,-70" />
+      {/* nervaduras de la cola */}
+      <path d="M -6,60 C -18,70 -30,78 -40,86" />
+      <path d="M -5,62 C -8,74 -9,84 -7,94" />
+      <path d="M 0,60 C 8,70 20,78 34,84" />
+    </g>
+
+    {/* escamas */}
+    <g fill="none" stroke="currentColor" strokeWidth="1.2" opacity="0.55">
+      <path d="M -11,-52 C -6,-47 2,-47 7,-52" />
+      <path d="M -14,-42 C -8,-36 2,-36 9,-42" />
+      <path d="M -16,-31 C -9,-25 3,-25 11,-31" />
+      <path d="M -16,-20 C -9,-14 3,-14 12,-20" />
+      <path d="M -14,-9 C -8,-3 2,-3 10,-9" />
+      <path d="M -11,2 C -6,7 1,7 6,2" />
+    </g>
+  </svg>
+);
+
+/* ── Remolino de agua ── */
+const Remolino = ({ style }) => (
+  <svg viewBox="0 0 100 100" style={style} fill="none" stroke="currentColor" strokeWidth="2" aria-hidden="true">
+    <path d="M 50,10 C 72,10 90,28 90,50 C 90,68 76,82 58,82 C 44,82 32,70 32,56
+             C 32,45 41,36 52,36 C 60,36 67,43 67,51 C 67,57 62,62 56,62 C 52,62 49,59 49,55" />
+  </svg>
+);
+
+/* ── Hoja de nenúfar ── */
+const Nenufar = ({ style }) => (
+  <svg viewBox="-50 -50 100 100" style={style} aria-hidden="true">
+    <path d="M 0,-46 A 46,46 0 1 1 -8,-45 L 0,-6 Z" fill="currentColor" opacity="0.85"
+          transform="rotate(0)" />
+    <g fill="none" stroke="#F4F2ED" strokeWidth="1.4" opacity="0.5">
+      <path d="M 0,-4 L 0,-42" /><path d="M 0,-4 L 34,-30" /><path d="M 0,-4 L 44,-6" />
+      <path d="M 0,-4 L 32,28" /><path d="M 0,-4 L -2,44" /><path d="M 0,-4 L -34,28" />
+      <path d="M 0,-4 L -44,-8" /><path d="M 0,-4 L -30,-32" />
+    </g>
+  </svg>
+);
+
+const SCHOOL = [
+  { top:"2%",  left:"-8%", w:190, rot:22,   op:0.06,  dur:44, delay:0   },
+  { top:"25%", left:"74%", w:150, rot:-158, op:0.05,  dur:58, delay:-9  },
+  { top:"52%", left:"-2%", w:120, rot:196,  op:0.045, dur:50, delay:-22 },
+  { top:"70%", left:"64%", w:200, rot:-24,  op:0.055, dur:66, delay:-6  },
+  { top:"88%", left:"6%",  w:140, rot:142,  op:0.045, dur:54, delay:-33 },
+];
+
+const SWIRLS = [
+  { top:"14%", left:"52%", w:90,  op:0.035, dur:70, delay:-4  },
+  { top:"44%", left:"30%", w:130, op:0.03,  dur:84, delay:-25 },
+  { top:"78%", left:"36%", w:70,  op:0.035, dur:62, delay:-12 },
+  { top:"60%", left:"88%", w:100, op:0.03,  dur:76, delay:-40 },
+];
+
+const PADS = [
+  { top:"8%",  left:"64%", w:105, op:0.05,  dur:80, delay:-10 },
+  { top:"36%", left:"-6%", w:130, op:0.045, dur:92, delay:-30 },
+  { top:"84%", left:"78%", w:115, op:0.05,  dur:74, delay:-18 },
+];
+
+const Estanque = () => (
+  <>
+    <style>{`
+      @keyframes nada {
+        0%   { transform: translate(0,0) rotate(var(--rot)); }
+        50%  { transform: translate(16px,-24px) rotate(calc(var(--rot) + 6deg)); }
+        100% { transform: translate(0,0) rotate(var(--rot)); }
+      }
+      @keyframes flota {
+        0%   { transform: translate(0,0) rotate(0deg); }
+        50%  { transform: translate(-10px,12px) rotate(8deg); }
+        100% { transform: translate(0,0) rotate(0deg); }
+      }
+      .koi   { animation: nada  var(--dur) ease-in-out infinite; will-change: transform; }
+      .flota { animation: flota var(--dur) ease-in-out infinite; will-change: transform; }
+      @media (prefers-reduced-motion: reduce) { .koi, .flota { animation: none; } }
+    `}</style>
+    <div className="fixed inset-0 overflow-hidden pointer-events-none" style={{ zIndex:0, color:"#000000" }}>
+      {SWIRLS.map((s, i) => (
+        <div key={"s"+i} className="flota absolute"
+          style={{ top:s.top, left:s.left, width:s.w, opacity:s.op, "--dur":s.dur+"s", animationDelay:s.delay+"s" }}>
+          <Remolino style={{ width:"100%", height:"auto" }} />
+        </div>
+      ))}
+      {PADS.map((p, i) => (
+        <div key={"p"+i} className="flota absolute"
+          style={{ top:p.top, left:p.left, width:p.w, opacity:p.op, "--dur":p.dur+"s", animationDelay:p.delay+"s" }}>
+          <Nenufar style={{ width:"100%", height:"auto" }} />
+        </div>
+      ))}
+      {SCHOOL.map((k, i) => (
+        <div key={"k"+i} className="koi absolute"
+          style={{ top:k.top, left:k.left, width:k.w, opacity:k.op,
+                   "--rot":k.rot+"deg", "--dur":k.dur+"s", animationDelay:k.delay+"s" }}>
+          <Koi style={{ width:"100%", height:"auto" }} />
+        </div>
+      ))}
+    </div>
+  </>
+);
+
+function analyze(ans) {
+  const s = { ...BASE };
+  const contrib = {};
+  ans.forEach((ai, qi) => {
+    const opt = Q[qi].a[ai];
+    for (const k in opt.w) {
+      s[k] = (s[k] || 0) + opt.w[k];
+      contrib[k] = contrib[k] || [];
+      contrib[k].push({ pts: opt.w[k], read: opt.read, axis: Q[qi].axis, label: opt.t });
+    }
+  });
+  const rank = Object.entries(s).sort((a,b) => b[1]-a[1]);
+  const winner = rank[0][0];
+  const reasons = (contrib[winner] || []).sort((a,b) => b.pts-a.pts).slice(0,4);
+  return { winner, runnerUp: rank[1][0], third: rank[2][0], reasons };
+}
+
+/* La comanda va SIEMPRE en español: la lee el personal, no el cliente */
+function Comanda({ ans, name, drink, lang }) {
+  const lines = ans.map((ai, i) => ({ label: Q[i].short, value: Q[i].a[ai].tick }));
+  return (
+    <div>
+      {lang !== "es" && (
+        <p className="text-center text-[11px] mb-2" style={{ color: C.stone }}>{UI[lang].showWaiter}</p>
+      )}
+      <div className="mx-auto w-full max-w-xs px-5 py-4"
+        style={{ background:C.solid, ...mono, border:"1px solid "+C.line, boxShadow:"0 1px 14px rgba(26,26,24,0.05)" }}>
+        <div className="text-center text-[10px] tracking-[0.25em] pb-2 mb-3"
+          style={{ color: C.matcha, borderBottom: "1px dashed " + C.line }}>
+          GOEN · 伝票
+        </div>
+        <div className="text-[11px] mb-3" style={{ color: C.ink }}>
+          INVITADO: {name ? name.toUpperCase() : "—"}
+        </div>
+        {lines.length === 0 && (
+          <div className="text-[11px] italic py-2" style={{ color: C.stone }}>Esperando la primera respuesta…</div>
+        )}
+        {lines.map((l, i) => (
+          <div key={i} className="text-[11px] leading-relaxed flex justify-between gap-3">
+            <span style={{ color: C.stone }}>{l.label}</span>
+            <span className="text-right" style={{ color: C.ink }}>{l.value}</span>
+          </div>
+        ))}
+        {drink && (
+          <div className="mt-3 pt-3" style={{ borderTop: "1px dashed " + C.line }}>
+            <div className="flex justify-between text-[13px] font-bold" style={{ color: C.ink }}>
+              <span>{drink.n.toUpperCase()}</span>
+              <span>${drink.p}</span>
+            </div>
+            <div className="text-[10px] mt-1" style={{ color: C.matcha }}>{drink.tag.es.toUpperCase()}</div>
+            <div className="text-center text-[9px] tracking-[0.25em] mt-4 pt-3"
+              style={{ color: C.stone, borderTop: "1px dashed " + C.line }}>
+              GRACIAS · ありがとうございます
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+}
+
+function App() {
+  const [lang, setLang] = useState(null);
+  const [stage, setStage] = useState("intro");
+  const [name, setName] = useState("");
+  const [ans, setAns] = useState([]);
+  const [qi, setQi] = useState(0);
+  const [fade, setFade] = useState(true);
+
+  useEffect(() => { setFade(false); const t = setTimeout(() => setFade(true), 20); return () => clearTimeout(t); }, [qi, stage, lang]);
+
+  const pick = (i) => {
+    const next = [...ans]; next[qi] = i; setAns(next);
+    if (qi < Q.length - 1) setQi(qi + 1); else setStage("done");
+  };
+  const back = () => { if (qi > 0) setQi(qi - 1); };
+  const reset = () => { setLang(null); setStage("intro"); setAns([]); setQi(0); setName(""); };
+
+  const t = lang ? UI[lang] : UI.es;
+  const res = stage === "done" ? analyze(ans) : null;
+  const d = res ? DRINKS[res.winner] : null;
+
+  return (
+    <div className="relative min-h-screen w-full px-5 py-10" style={{ background: C.paper, color: C.ink }}>
+      <Estanque />
+      <div className="relative mx-auto max-w-lg" style={{ zIndex: 1 }}>
+        <div className="text-center mb-9">
+          <h1 className="text-5xl tracking-[0.12em] leading-none" style={{ ...display, color: C.ink }}>GOEN</h1>
+          <div className="text-[10px] tracking-[0.35em] mt-3" style={{ color: C.matcha, ...mono }}>{t.house}</div>
+          <div className="mx-auto mt-4 h-[2px] w-12" style={{ background: C.matcha }} />
+        </div>
+
+        <div style={{ opacity: fade ? 1 : 0, transition: "opacity 300ms ease" }}>
+          {!lang && (
+            <div className="text-center">
+              <p className="text-[11px] tracking-[0.3em] mb-6" style={{ color: C.stone, ...mono }}>
+                IDIOMA · LANGUAGE · 言語
+              </p>
+              <div className="space-y-2 max-w-xs mx-auto">
+                {LANGS.map((l) => (
+                  <button key={l.id} onClick={() => setLang(l.id)}
+                    className="w-full py-4 text-base"
+                    style={{ background: C.card, border: "1px solid " + C.line, color: C.ink, ...display }}>
+                    {l.label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
+          {lang && stage === "intro" && (
+            <div className="text-center">
+              <p className="text-sm italic mb-7 leading-relaxed px-2" style={{ ...display, color: C.matcha }}>
+                {t.creed}
+              </p>
+              <p className="text-2xl mb-3" style={display}>{t.title}</p>
+              <p className="text-sm mb-8 leading-relaxed" style={{ color: C.stone }}>{t.intro}</p>
+              <input value={name} onChange={(e) => setName(e.target.value)}
+                onKeyDown={(e) => e.key === "Enter" && setStage("quiz")}
+                placeholder={t.name}
+                className="w-full mb-4 px-4 py-3 text-center outline-none text-sm"
+                style={{ background: C.card, border: "1px solid " + C.line, color: C.ink }} />
+              <button onClick={() => setStage("quiz")} className="px-10 py-3 text-sm tracking-widest"
+                style={{ background: C.matcha, color: "#FFF", ...mono }}>{t.start}</button>
+              <div className="mt-6">
+                <button onClick={() => setLang(null)} className="text-[11px] tracking-widest" style={{ color: C.stone, ...mono }}>
+                  IDIOMA · LANGUAGE · 言語
+                </button>
+              </div>
+            </div>
+          )}
+
+          {lang && stage === "quiz" && (
+            <div>
+              <div className="flex gap-1 mb-6">
+                {Q.map((_, i) => (
+                  <div key={i} className="h-[2px] flex-1" style={{ background: i <= qi ? C.matcha : C.line }} />
+                ))}
+              </div>
+              <p className="text-[10px] tracking-[0.3em] mb-3" style={{ color: C.matcha, ...mono }}>
+                {t.q} {qi + 1} {t.of} {Q.length}
+              </p>
+              <h2 className="text-2xl mb-6 leading-snug" style={display}>{Q[qi].q[lang]}</h2>
+              <div className="space-y-2 mb-8">
+                {Q[qi].a.map((o, i) => (
+                  <button key={i} onClick={() => pick(i)}
+                    className="w-full text-left px-4 py-4 text-sm"
+                    style={{ background: C.card, border: "1px solid " + (ans[qi] === i ? C.matcha : C.line), color: C.ink }}>
+                    {o.t[lang]}
+                  </button>
+                ))}
+              </div>
+              <Comanda ans={ans.slice(0, qi)} name={name} drink={null} lang={lang} />
+              {qi > 0 && (
+                <div className="text-center">
+                  <button onClick={back} className="mt-6 text-xs tracking-widest" style={{ color: C.stone, ...mono }}>
+                    {t.prev}
+                  </button>
+                </div>
+              )}
+            </div>
+          )}
+
+          {lang && stage === "done" && d && (
+            <div className="space-y-5">
+              <p className="text-center text-[10px] tracking-[0.3em]" style={{ color: C.stone, ...mono }}>
+                {name ? name.toUpperCase() + " · " : ""}{t.yours}
+              </p>
+
+              <div className="p-7 text-center" style={{ border: "2px solid " + C.matcha, background: C.card }}>
+                <div className="text-[10px] tracking-[0.3em] mb-3" style={{ color: C.matcha, ...mono }}>{d.tag[lang].toUpperCase()}</div>
+                <h2 className="text-4xl mb-3" style={{ ...display, color: C.ink }}>{d.n}</h2>
+                <p className="text-sm mb-4 leading-relaxed" style={{ color: C.stone }}>{d.d[lang]}</p>
+                <div className="flex justify-center gap-6 text-[11px]" style={{ color: C.matcha, ...mono }}>
+                  <span>${d.p}</span><span>{t.abv}: {d.abv[lang].toUpperCase()}</span>
+                </div>
+              </div>
+
+              <div className="p-5" style={{ border: "1px solid " + C.line, background: C.card }}>
+                <h3 className="text-lg mb-2" style={display}>{t.whyDrink}</h3>
+                <p className="text-sm leading-relaxed" style={{ color: C.stone }}>{d.why[lang]}</p>
+              </div>
+
+              <div className="p-5" style={{ border: "1px solid " + C.line, background: C.card }}>
+                <h3 className="text-lg mb-3" style={display}>{t.whyYou}</h3>
+                <ul className="space-y-3">
+                  {res.reasons.map((r, i) => (
+                    <li key={i} className="flex gap-3">
+                      <span className="text-[10px] pt-1 whitespace-nowrap" style={{ color: C.matcha, ...mono }}>
+                        {r.axis[lang].toUpperCase()}
+                      </span>
+                      <span className="flex-1 text-sm leading-snug" style={{ color: C.ink }}>
+                        {t.tpl(r.label[lang], r.read[lang], d.n)}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              </div>
+
+              <Comanda ans={ans} name={name} drink={d} lang={lang} />
+
+              <div className="p-5" style={{ border: "1px solid " + C.line, background: C.card }}>
+                <h3 className="text-xs mb-3 tracking-widest" style={{ color: C.matcha, ...mono }}>{t.alts}</h3>
+                {[res.runnerUp, res.third].map((id) => (
+                  <div key={id} className="mb-3 last:mb-0">
+                    <div className="text-base" style={display}>{DRINKS[id].n} · ${DRINKS[id].p}</div>
+                    <div className="text-xs" style={{ color: C.stone }}>{DRINKS[id].d[lang]}</div>
+                  </div>
+                ))}
+              </div>
+
+              <p className="text-center text-[11px] italic pt-2" style={{ ...display, color: C.matcha }}>
+                {t.tagline}
+              </p>
+
+              <div className="text-center pt-1">
+                <button onClick={reset} className="px-6 py-2 text-xs tracking-widest"
+                  style={{ border: "1px solid " + C.line, color: C.stone, ...mono }}>{t.repeat}</button>
+              </div>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App />);
+
+  </script>
+</body>
+</html>
